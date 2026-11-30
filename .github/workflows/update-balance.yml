@@ -97,6 +97,14 @@ jobs:
           git push origin "$TAG"
           echo "✓ 已推送 ${TAG}，将由 release job 构建发布"
 
+      # 客户端启动时会从 jsDelivr 拉取 main 分支上的这份 JSON；jsDelivr 对分支文件有 12 小时
+      # 边缘缓存，推送后主动 purge，让用户下次启动客户端就能拿到新数据。purge 失败不影响流程。
+      - name: Purge jsDelivr cache
+        if: steps.update.outputs.exit_code == '0'
+        run: |
+          curl -fsS --retry 3 "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/src/data/champion-balance.json" \
+            || echo "::warning::jsDelivr purge 失败，CDN 最多 12 小时后自动过期"
+
   release:
     needs: check-and-update
     if: needs.check-and-update.outputs.updated == 'true'

@@ -58,25 +58,49 @@ function collectUnavailableBanIds(session: ChampSelectSession): Set<number> {
   return unavailable
 }
 
-async function resolveTargetChampionId(session: ChampSelectSession): Promise<number | null> {
+/** 上一次目标解析失败的原因，变化时才打印，避免轮询刷屏。 */
+let lastUnresolvedReason = ''
+
+/**
+ * 按配置顺序挑出第一个可 Ban 的英雄。
+ *
+ * 判定规则与 League Akari 的 getExpectedBans 一致：只看服务端的可 Ban 列表
+ * （bannable-champion-ids）以及会话里的事实（已被 Ban、被队友预选）。
+ * 不再使用 disabled-champion-ids：它是客户端给英雄格子置灰用的，跟随本地选择状态变化，
+ * Ban 阶段刚开始时会把可 Ban 的英雄也算进去，导致要玩家先点一个英雄刷新状态后才会 Ban。
+ */
+async function resolveTargetChampionId(session: ChampSelectSession, banAction: ChampSelectAction): Promise<number | null> {
   const championIds = getConfiguredChampionIds()
   if (championIds.length === 0) return null
 
-  const [rawBannableIds, disabledIds] = await Promise.all([
-    getOptionalIdSet(() => lcu.getBannableChampionIds()),
-    getOptionalIdSet(() => lcu.getDisabledChampionIds()),
-  ])
-  // Ban action 刚进入 isInProgress 时，这个接口偶尔会短暂返回空数组；空集合
-  // 不应把全部候选都误判为不可 Ban，后续提交仍由 action API 做最终校验。
+  const rawBannableIds = await getOptionalIdSet(() => lcu.getBannableChampionIds())
+  // Ban 阶段刚开始时这个接口偶尔会短暂返回空数组；空集合不应把全部候选都误判为不可 Ban，
+  // 提交时仍由 action API 做最终校验。
   const bannableIds = rawBannableIds && rawBannableIds.size > 0 ? rawBannableIds : null
   const unavailableIds = collectUnavailableBanIds(session)
 
-  return championIds.find((id) => {
-    if (unavailableIds.has(id)) return false
-    if (disabledIds?.has(id)) return false
-    if (bannableIds && !bannableIds.has(id)) return false
+  const reasons: string[] = []
+  const target = championIds.find((id) => {
+    // 自己这个 Ban action 当前悬停的英雄不应阻止自己 Ban 它。
+    if (id === banAction.championId && !unavailableIds.has(id)) return true
+    if (unavailableIds.has(id)) {
+      reasons.push(`${id}:已被 Ban 或被队友预选`)
+      return false
+    }
+    if (bannableIds && !bannableIds.has(id)) {
+      reasons.push(`${id}:不在可 Ban 列表(共 ${bannableIds.size} 个)`)
+      return false
+    }
     return true
   }) ?? null
+
+  const reason = target ? '' : reasons.join('，') || '没有候选英雄'
+  if (reason && reason !== lastUnresolvedReason) {
+    // 直接拼进字符串：客户端日志文件只记录格式串，不记录 %s 参数。
+    logger.warn(`[AutoBan] 暂无可 Ban 目标：${reason}`)
+  }
+  lastUnresolvedReason = reason
+  return target
 }
 
 /**
@@ -88,6 +112,10 @@ async function resolveTargetChampionId(session: ChampSelectSession): Promise<num
  * 否则要等玩家点击英雄产生新的动作状态后才会开始 Ban。
  */
 function isLocalBanTurn(session: ChampSelectSession, action: ChampSelectAction): boolean {
+  // 排位等队列在 Ban 之前有「预选意向」(PLANNING) 阶段：服务端此时的当前动作组已经是
+  // Ban 组，但提交 Ban 会被拒绝（UPDATE_ACTION_FAILURE）。自定义征召没有这个阶段，
+  // 所以以前只有匹配/排位会出问题。
+  if (session.timer.phase === 'PLANNING') return false
   if (action.isInProgress) return true
   if (session.timer.phase !== 'BAN_PICK') return false
 
@@ -162,6 +190,12 @@ async function submitBanAction(action: ChampSelectAction, championId: number): P
 
 let autoBanRunToken = 0
 let autoBanRunPromise: Promise<void> | null = null
+/** 已经处理完（Ban 完成 / 本模式无需 Ban）的对局，避免每次选人事件都重新启动一轮检测。 */
+let settledGameId = 0
+
+function markSettled(session: ChampSelectSession) {
+  if (session.gameId > 0) settledGameId = session.gameId
+}
 
 async function tryAutoBanChampion(runToken: number, reason: string) {
   if (getConfiguredChampionIds().length === 0) {
@@ -170,6 +204,7 @@ async function tryAutoBanChampion(runToken: number, reason: string) {
   }
 
   logger.info('[AutoBan] 开始监听本局 Ban action：%s', reason)
+  lastUnresolvedReason = ''
 
   // 选人事件负责及时唤醒，轮询负责兜住丢失的 WS 更新。
   for (let attempt = 0; attempt < AUTO_BAN_MAX_ATTEMPTS; attempt++) {
@@ -191,17 +226,20 @@ async function tryAutoBanChampion(runToken: number, reason: string) {
       if (!myBanAction) {
         if (myBanActions.some((action) => action.completed)) {
           logger.info('[AutoBan] 本局 Ban action 已完成，无需重复处理')
+          markSettled(session)
           return
         }
 
         const queue = getQueue(session.queueId)
         if (queue?.gameTypeConfig.maxAllowableBans === 0 || session.benchEnabled) {
           logger.info('[AutoBan] 当前模式无需禁用英雄，跳过')
+          markSettled(session)
           return
         }
 
         if (session.timer.phase === 'FINALIZATION' || session.timer.phase === 'GAME_STARTING') {
           logger.info('[AutoBan] 选人已进入 %s，未发现本地 Ban action，停止等待', session.timer.phase)
+          markSettled(session)
           return
         }
 
@@ -225,27 +263,21 @@ async function tryAutoBanChampion(runToken: number, reason: string) {
         continue
       }
 
-      const championId = await resolveTargetChampionId(session)
+      const championId = await resolveTargetChampionId(session, myBanAction)
       if (!championId) {
-        // 可 Ban / 禁用英雄列表在阶段切换瞬间也可能尚未初始化，继续回读，
-        // 避免必须手动点击任意英雄后才出现可用目标。
-        if (attempt === 0 || attempt % AUTO_BAN_WAIT_LOG_INTERVAL === 0) {
-          logger.warn('[AutoBan] 暂未解析到可 Ban 目标，等待客户端英雄列表就绪')
-        }
+        // 可 Ban 列表在阶段切换瞬间也可能尚未初始化，继续轮询；原因已在 resolveTargetChampionId 中打印。
         await sleep(AUTO_BAN_POLL_INTERVAL_MS)
         continue
       }
 
       logger.info(
-        '[AutoBan] 轮到禁用英雄，目标英雄 ID: %d (actionId: %d, isInProgress: %s)',
-        championId,
-        myBanAction.id,
-        String(myBanAction.isInProgress),
+        `[AutoBan] 轮到禁用英雄，目标英雄 ID: ${championId} (actionId: ${myBanAction.id}, isInProgress: ${myBanAction.isInProgress}, phase: ${session.timer.phase})`,
       )
 
       if (await submitBanAction(myBanAction, championId)) {
         logger.info('[AutoBan] 自动 Ban 成功 ✓')
         void notifyAutoBanSuccess(championId)
+        markSettled(session)
         return
       } else {
         logger.warn('[AutoBan] 本次提交未完成，将等待下一次会话更新重试')
@@ -276,8 +308,9 @@ function stopAutoBanRun() {
   autoBanRunPromise = null
 }
 
-function startAutoBanRun(reason: string) {
+function startAutoBanRun(reason: string, gameId = 0) {
   if (!store.get('autoBanChampion') || autoBanRunPromise) return
+  if (gameId > 0 && gameId === settledGameId) return
 
   const runToken = ++autoBanRunToken
   const task = tryAutoBanChampion(runToken, reason)
@@ -302,6 +335,7 @@ export function updateAutoBanChampion(enabled: boolean) {
       if (phase === 'ChampSelect') {
         startAutoBanRun('gameflow-phase')
       } else {
+        settledGameId = 0
         stopAutoBanRun()
       }
     })
@@ -310,7 +344,7 @@ export function updateAutoBanChampion(enabled: boolean) {
         stopAutoBanRun()
         return
       }
-      startAutoBanRun('champ-select-session')
+      startAutoBanRun('champ-select-session', (event.data as ChampSelectSession | null)?.gameId ?? 0)
     })
     probeCurrentAutoBanPhase('enable-probe')
     logger.info('Auto ban champion enabled ✓')
