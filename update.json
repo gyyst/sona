@@ -1,0 +1,13 @@
+{
+  "version": "2026.12.09.1",
+  "files": {
+    "app.js": {
+      "sha256": "efe6d8418bc77a6990d424437215fc360a3cb2b6b89685b2b35a08a71af88cfa",
+      "size": 1616403
+    },
+    "app.css": {
+      "sha256": "06d223ec96533a4f25afc9a723a311ad1e09dfc2847d902e4ba085bc1a3cd09c",
+      "size": 139836
+    }
+  }
+}
