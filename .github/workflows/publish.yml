@@ -124,4 +124,6 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       tag: ${{ needs.prepare.outputs.tag }}
-      notes: ${{ inputs.notes }}
+      # 发布说明已写入 CHANGELOG（包括并入的 Unreleased 段），让 release.yml 统一从 CHANGELOG
+      # 提取，保证 Release 页面、更新弹窗与 CHANGELOG 三处内容一致
+      notes: ''

@@ -35,6 +35,14 @@
 
 脚本会触发 GitHub Actions 并跟踪运行结果。前置条件是已安装并登录 `gh` CLI。
 
+## CHANGELOG 与发布说明
+
+`CHANGELOG.md` 顶部的 `## [Unreleased]` 段是**未发布变更的草稿区**，合并上游或写完新功能后直接往里加：
+
+- 发布时 `scripts/prepend-changelog.mjs` 把新版本块插在 `Unreleased` 之后，并将 `Unreleased` 正文并入新版本块（排在本次发布说明之后），然后把 `Unreleased` 清空；
+- 发布说明请写成**面向玩家的功能描述**：它同时用于 Release 页面和客户端更新完成弹窗（读取构建时内置的 CHANGELOG，按版本区间展示），提交记录式的 `chore: ...` 对方看不到意义；
+- `publish.yml` 把发布说明写入 CHANGELOG 后，`release.yml` 统一从 CHANGELOG 提取，保证 Release 页面与弹窗内容一致。
+
 ## 工作流之间的关系
 
 ```
