@@ -65,6 +65,8 @@ export interface SonaConfig {
   skippedUpdateVersion: string | null
   /** 自动更新模式：auto=自动检查并下载，notify=只提示，off=不自动检查 */
   autoUpdateMode: AutoUpdateMode
+  /** 上次运行的本体版本，用于版本升级后弹出更新说明 */
+  lastSeenVersion: string | null
   /** 窗口视觉特效 */
   windowEffect: string
   /** 英雄选择玩家头像交互（点击队友头像展示历史数据） */
@@ -157,6 +159,10 @@ export interface SonaConfig {
   beautifyGlassOpacity: number
   /** 顶部导航栏毛玻璃模糊强度（px） */
   beautifyNavbarBlur: number
+  /** 好友列表左侧拖动条：向右拖动收起好友列表 */
+  socialSidebarCollapsible: boolean
+  /** 好友列表当前是否已收起（记住上次的状态） */
+  socialSidebarCollapsed: boolean
   /** 隐藏顶部导航栏图标分隔线与底部边框 */
   beautifyNavbarHideLines: boolean
   /** 召唤师名字渐变特效 */
@@ -278,6 +284,7 @@ const DEFAULT_CONFIG: SonaConfig = {
   locale: 'auto',
   skippedUpdateVersion: null,
   autoUpdateMode: 'auto',
+  lastSeenVersion: null,
   windowEffect: 'none',
   champSelectAssist: false,
   champSelectTierBadge: false,
@@ -313,6 +320,8 @@ const DEFAULT_CONFIG: SonaConfig = {
   beautifyGlassBlur: 14,
   beautifyGlassOpacity: 28,
   beautifyNavbarBlur: 10,
+  socialSidebarCollapsible: false,
+  socialSidebarCollapsed: false,
   beautifyNavbarHideLines: false,
   beautifySummonerNameEffect: {
     enabled: false,

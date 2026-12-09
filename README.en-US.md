@@ -87,7 +87,7 @@ Sona focuses on practical quality-of-life improvements: champion select tools, m
 | 🔵 | **Side Indicator** | Reports whether your team is blue side or red side in champion-select chat. |
 | 📊 | **Deadweight Detector** | Uses matches from the current mode to calculate win rate, KDA, and a `3.0–16.0` strength score (ARAM Mayhem uses a `1000–4000` Hex score instead, also shown above teammate names), ranks teammates into tiers, and posts the result to chat (visible to yourself only, or to the whole team). |
 | 🌟 | **Champion Select Assist** | Adds 5 win-rate particle tiers to teammate portraits, shows win rate and KDA, and opens match history on click. |
-| 🔒 | **Privacy / Streamer Mode Support** | Keeps teammate analysis working when names are hidden, restores real names beside client aliases, and tracks player swaps. |
+| 🔒 | **Privacy / Anonymous Mode Support** | Keeps teammate analysis working when names are hidden, restores real names beside client aliases, and tracks player swaps. |
 | 🏷️ | **Champion Tier Badges** | Shows OP.GG tier badges on the champion grid, bench, and teammate portraits (ARAM Mayhem uses ARAM.GG data). The grid and teammate portraits have separate switches, both off by default. |
 | 📈 | **Game Analysis Popup** | Displays both teams' win rate, KDA, rank, and premade groups after entering game; a "Game Analysis" button in the in-game panel reopens it any time. |
 | 🚪 | **Champion Select Quit Button** | Adds a quick exit button to non-custom champion select so you can return to the lobby. |
@@ -153,6 +153,7 @@ Sona focuses on practical quality-of-life improvements: champion select tools, m
 | 🎲 | **Random Wallpaper** | Randomly applies one wallpaper on each client start while avoiding immediate repeats when possible. |
 | 🧊 | **Friends Sidebar Glass** | Independently adjusts blur and tint for the social sidebar and the wallpaper-mode sidebar. |
 | 🧭 | **Top Navigation Styling** | Adjusts navbar blur and optionally hides icon separators and the bottom border. |
+| ↔️ | **Collapsible Friends List** | Click or drag the handle beside the friends list to collapse it and reveal more wallpaper; the handle stays at the window edge to expand it again. |
 | 🧑‍🎤 | **Custom Avatars** | Manage multiple local avatars and sync them between friends who both use Sona, with an offline cache fallback. |
 | 🌈 | **Flowing Summoner Names** | Configures a smooth looping gradient and syncs it across the friends list, lobby, and champion select. |
 | 📦 | **Asset Manager** | Opens the `assets` folder in one click; add files by name (extensions optional, subfolders supported) and drag them onto the wallpaper or avatar area. |
@@ -160,7 +161,7 @@ Sona focuses on practical quality-of-life improvements: champion select tools, m
 </details>
 
 <details>
-<summary><b>🧰 Tools</b> (7)</summary>
+<summary><b>🧰 Tools</b> (8)</summary>
 
 |  | Feature | Description |
 |:---:|---|---|
@@ -170,6 +171,7 @@ Sona focuses on practical quality-of-life improvements: champion select tools, m
 | 🪟 | **Window Effects** | Blur-behind, acrylic, unified, mica (Win11), and transparent window effects. |
 | ✨ | **Global Particles** | Adds star-like particles to the client background. |
 | 🔄 | **Auto Update** | Checks, downloads, and verifies new versions on startup, then applies after a client restart; supports notify-only / off modes and falls back to the local version with manual download links on failure. |
+| 🏆 | **2026 Year in Review** | Generates a yearly report from the panel sidebar, switchable between All modes, Summoner's Rift and ARAM Mayhem: persona, yearly totals, monthly activity, signature champions, highlight games, late-night games, and duo partners, plus mode breakdown (All), positions, CS and vision (Rift), and Hex score and augments (Mayhem). |
 | 🔧 | **Debug Panel** | LCU, chat, replay, builds, status-payload inspection, and mock game-analysis tools for advanced users. |
 
 </details>
@@ -384,6 +386,7 @@ sona/
 │   │   ├── aramgg-api.ts              # ARAM.GG ARAM Mayhem data
 │   │   ├── player-strength-score.ts   # Scoring for Deadweight Detector / game analysis
 │   │   ├── hex-mayhem-score.ts        # ARAM Mayhem Hex score
+│   │   ├── annual-report.ts           # Data fetching and stats for the yearly reports (All / Rift / Mayhem)
 │   │   ├── champ-select-puuid.ts      # PUUID recovery in anonymous champ select
 │   │   ├── image-hosting-service.ts   # Image hosting for custom avatars
 │   │   ├── update/                    # Auto update (check / download / verify / pointer + cache / state machine)

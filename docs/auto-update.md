@@ -142,6 +142,7 @@ window.__SONA_PLUGIN_BASE_URL__ = '<插件目录 URL，以 / 结尾>'
 ```
 
 - 更新页据此展示运行来源、运行版本与本地版本；
+- 更新完成提示（`src/lib/features/update-notes-popup.ts`）据此判断是不是自动更新后的首次启动：`source` 非 `local` 时以 `localVersion`（随插件安装的版本）为起点，列出之后每个版本的 CHANGELOG；记录在 `lastSeenVersion`，同一次启动最多弹一次；
 - `__SONA_PLUGIN_BASE_URL__` 确保在缓存/远程运行时仍能解析 `//plugins/<目录>/assets/...`。
 
 ---
